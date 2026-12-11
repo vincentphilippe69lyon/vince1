@@ -43,6 +43,19 @@
     text-shadow: 0 3px 8px rgba(0,0,0,.9); z-index: 5;
     pointer-events: none; display: none;
   }
+  #touch {
+    position: fixed; bottom: 14px; left: 0; right: 0;
+    display: none; justify-content: space-between;
+    padding: 0 18px; z-index: 6; touch-action: none;
+  }
+  #touch .tside { display: flex; gap: 14px; }
+  #touch button {
+    width: 76px; height: 76px; font-size: 2rem;
+    border-radius: 50%; border: 2px solid rgba(255,255,255,.6);
+    background: rgba(0,0,0,.45); color: #fff;
+    touch-action: none; user-select: none; -webkit-user-select: none;
+  }
+  @media (pointer: coarse) { #touch { display: flex; } }
 </style>
 </head>
 <body>
@@ -54,13 +67,18 @@
   <span>🏆 Record : <span id="hudBest">0</span></span>
 </div>
 <div id="msg"></div>
+<div id="touch">
+  <div class="tside"><button id="btnLeft">◀</button><button id="btnRight">▶</button></div>
+  <div class="tside"><button id="btnBrake">⬇</button><button id="btnGas">⬆</button></div>
+</div>
 <div id="overlay">
   <h1>TURBO ROUTE</h1>
   <p>Course en vue à la première personne. Atteins les checkpoints avant la fin du temps et évite les voitures !</p>
   <div class="keys">
-    <kbd>↑</kbd> / <kbd>W</kbd> accélérer &nbsp; <kbd>↓</kbd> / <kbd>S</kbd> freiner<br>
-    <kbd>←</kbd> <kbd>→</kbd> / <kbd>A</kbd> <kbd>D</kbd> tourner
+    <kbd>↑</kbd> <kbd>Z</kbd> accélérer &nbsp; <kbd>↓</kbd> <kbd>S</kbd> freiner<br>
+    <kbd>←</kbd> <kbd>→</kbd> / <kbd>Q</kbd> <kbd>D</kbd> tourner
   </div>
+  <p>Clavier AZERTY ou QWERTY, flèches, ou boutons tactiles sur mobile.</p>
   <p>Chaque checkpoint te donne du temps. Hors piste : ça ralentit et ça vibre !</p>
   <button id="startBtn">JOUER</button>
 </div>
@@ -354,12 +372,22 @@
   });
   window.addEventListener("keyup", e => { keys[e.key.toLowerCase()] = false; });
 
+  const touchMap = { btnGas: "arrowup", btnBrake: "arrowdown", btnLeft: "arrowleft", btnRight: "arrowright" };
+  for (const [id, key] of Object.entries(touchMap)) {
+    const el = document.getElementById(id);
+    const set = v => e => { e.preventDefault(); keys[key] = v; };
+    el.addEventListener("pointerdown", set(true));
+    el.addEventListener("pointerup", set(false));
+    el.addEventListener("pointerleave", set(false));
+    el.addEventListener("pointercancel", set(false));
+  }
+
   function update(dt) {
-    const left = keys["arrowleft"] || keys["a"];
+    const left = keys["arrowleft"] || keys["a"] || keys["q"];
     const right = keys["arrowright"] || keys["d"];
     player.steer = left ? -1 : right ? 1 : 0;
 
-    if (keys["arrowup"] || keys["w"]) player.speed += ACCEL * dt;
+    if (keys["arrowup"] || keys["w"] || keys["z"]) player.speed += ACCEL * dt;
     else if (keys["arrowdown"] || keys["s"]) player.speed += BRAKE * dt;
     else player.speed += DECEL * dt;
 
@@ -376,6 +404,7 @@
     player.x -= dt * player.speed / MAX_SPEED * segments[findSegmentIdx(player.z)].curve * CENTRIFUGAL;
 
     position = (position + player.speed * dt) % (segments.length * SEG_LEN);
+    player.z = position;
     updateCars(dt);
 
     // collisions avec les voitures
